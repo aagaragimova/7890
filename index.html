@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Canvas Confetti Library for victory effects -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+<style>
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent; /* Transparent background for Genially integration */
+    font-family: 'Montserrat', 'Arial', sans-serif;
+    user-select: none;
+}
+
+#container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* Scoreboard in the top-left corner */
+#scoreboard {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 2px solid #7fd3ff;
+    border-radius: 15px;
+    padding: 8px 15px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #004c99;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    z-index: 100;
+}
+
+#jumpGroup {
+    position: absolute;
+    left: 40px;
+    bottom: -160px;
+    opacity: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+}
+
+#dolphin {
+    width: 180px;
+    display: block;
+    transform-origin: center center;
+    transition: transform 0.3s ease, filter 0.3s ease;
+}
+
+/* Light glow effect on hover */
+#jumpGroup:hover #dolphin {
+    filter: drop-shadow(0 0 8px rgba(127, 211, 255, 0.8));
+}
+
+/* Question banner positioned safely above the dolphin */
+#word {
+    position: absolute;
+    bottom: 240px; 
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 26px;
+    font-weight: 800;
+    color: #004c99;
+    background: white;
+    padding: 12px 24px;
+    border-radius: 25px;
+    border: 4px solid #7fd3ff;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    white-space: nowrap;
+    text-align: center;
+    z-index: 10;
+    transition: all 0.3s ease;
+}
+
+/* Option buttons container */
+#options-container {
+    position: absolute;
+    bottom: 170px; 
+    left: 50%;
+    transform: translateX(-50%) scale(0);
+    display: flex;
+    gap: 12px;
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 20;
+    pointer-events: none; /* Disabled until dolphin stops */
+}
+
+#options-container.show {
+    transform: translateX(-50%) scale(1);
+    pointer-events: auto;
+}
+
+/* General button styles */
+.btn-option {
+    background: #ffeb3b;
+    border: 3px solid #fbc02d;
+    color: #333;
+    font-size: 20px;
+    font-weight: bold;
+    padding: 8px 22px;
+    border-radius: 18px;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+    transition: all 0.2s ease;
+}
+
+.btn-option:hover {
+    background: #fff176;
+    transform: translateY(-2px);
+}
+
+/* Correct answer glow */
+.btn-option.correct {
+    background: #4caf50 !important;
+    border-color: #388e3c !important;
+    color: white !important;
+    transform: scale(1.1);
+}
+
+/* Wrong answer glow */
+.btn-option.wrong {
+    background: #f44336 !important;
+    border-color: #d32f2f !important;
+    color: white !important;
+    transform: scale(0.9);
+}
+
+/* Click-me visual hint */
+.pulse-hint {
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); filter: brightness(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* Shake animation for errors */
+@keyframes shake {
+    0%, 100% { transform: translateX(-50%); }
+    20%, 60% { transform: translateX(calc(-50% - 10px)); }
+    40%, 80% { transform: translateX(calc(-50% + 10px)); }
+}
+.shake {
+    animation: shake 0.4s ease-in-out;
+}
+
+/* End Game modal */
+#end-screen {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    width: 80%;
+    max-width: 400px;
+    background: white;
+    border: 4px solid #7fd3ff;
+    border-radius: 30px;
+    padding: 30px;
+    text-align: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    z-index: 200;
+    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+#end-screen.show {
+    transform: translate(-50%, -50%) scale(1);
+}
+
+#end-screen h2 {
+    color: #004c99;
+    margin-top: 0;
+    font-size: 28px;
+}
+
+#end-screen p {
+    font-size: 20px;
+    color: #555;
+    margin: 20px 0;
+}
+
+#btn-restart {
+    background: #4caf50;
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    font-size: 20px;
+    font-weight: bold;
+    border-radius: 20px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(76, 175, 80, 0.4);
+    transition: all 0.2s ease;
+}
+
+#btn-restart:hover {
+    background: #43a047;
+    transform: translateY(-2px);
+}
+</style>
+</head>
+
+<body>
+
+<div id="container">
+    <!-- Score Dashboard -->
+    <div id="scoreboard">Score: <span id="score-val">0</span> / <span id="total-val">0</span></div>
+
+    <div id="jumpGroup" onclick="stopAndPlay(event)">
+        <!-- Question Block -->
+        <div id="word">I ___ happy.</div>
+        
+        <!-- Answer options -->
+        <div id="options-container">
+            <button class="btn-option" onclick="checkAnswer('am', this, event)">am</button>
+            <button class="btn-option" onclick="checkAnswer('is', this, event)">is</button>
+            <button class="btn-option" onclick="checkAnswer('are', this, event)">are</button>
+        </div>
+
+        <!-- Dolphin -->
+        <img
+            id="dolphin"
+            class="pulse-hint"
+            src="https://i.ibb.co/jPfg0sDh/1.png"
+            alt="Dolphin"
+        >
+    </div>
+
+    <!-- Final Window (Start Again) -->
+    <div id="end-screen">
+        <h2>Fantastic! 🎉</h2>
+        <p>You have answered all the questions!</p>
+        <p id="final-score" style="font-weight: bold; color: #004c99; font-size: 24px;">Score: 15 / 15</p>
+        <button id="btn-restart" onclick="restartGame()">Start Again 🔄</button>
+    </div>
+</div>
+
+<script>
+// Array of 15 "to be" questions
+const tasks = [
+    { text: "I ___ a dolphin. 🐬", answer: "am" },
+    { text: "He ___ swimming now. 🏊‍♂️", answer: "is" },
+    { text: "They ___ playing in the water. 💦", answer: "are" },
+    { text: "She ___ my smart friend. 👩", answer: "is" },
+    { text: "We ___ happy to play together! 🥰", answer: "are" },
+    { text: "It ___ cold in the deep ocean. ❄️", answer: "is" },
+    { text: "You ___ very good at English! 🌟", answer: "are" },
+    { text: "The sea ___ beautiful today. 🌊", answer: "is" },
+    { text: "I ___ ready to learn. 📚", answer: "am" },
+    { text: "The dolphins ___ jumping high. 🐬", answer: "are" },
+    { text: "This game ___ so much fun! 🎮", answer: "is" },
+    { text: "My friends ___ at the beach. 🏖️", answer: "are" },
+    { text: "I ___ very proud of you! 🏆", answer: "am" },
+    { text: "The sun ___ shining brightly. ☀️", answer: "is" },
+    { text: "We ___ learning English. 🇬🇧", answer: "are" }
+];
+
+const group = document.getElementById("jumpGroup");
+const dolphin = document.getElementById("dolphin");
+const word = document.getElementById("word");
+const optionsContainer = document.getElementById("options-container");
+const endScreen = document.getElementById("end-screen");
+const scoreVal = document.getElementById("score-val");
+const totalVal = document.getElementById("total-val");
+const finalScoreText = document.getElementById("final-score");
+
+let index = 0;
+let correctCount = 0;
+let isWaitingForClick = false; 
+let isDolphinStopped = false;  
+
+// Initialize total question count in the header
+totalVal.textContent = tasks.length;
+
+// Screen-adaptive physics/position variables
+let w, h, startX, peakX, endX, jumpHeight;
+
+function updateMetrics() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    startX = 20;
+    peakX = Math.min(w * 0.40, w - 240);
+    endX = Math.max(w - 220, peakX + 100);
+    jumpHeight = Math.min(h * 0.35, 170);
+}
+updateMetrics();
+window.addEventListener('resize', updateMetrics);
+
+// Start game round
+function startNewRound() {
+    isDolphinStopped = false;
+    isWaitingForClick = true;
+    dolphin.classList.add("pulse-hint"); 
+    optionsContainer.classList.remove("show"); 
+    
+    // Clear styles
+    const buttons = document.querySelectorAll('.btn-option');
+    buttons.forEach(btn => {
+        btn.className = 'btn-option';
+    });
+
+    // Set current task
+    word.textContent = tasks[index].text;
+
+    // Reset position
+    group.style.transition = "none";
+    dolphin.style.transition = "none";
+    group.style.opacity = "1";
+    group.style.left = startX + "px";
+    group.style.bottom = "-160px";
+    dolphin.style.transform = "rotate(-25deg)";
+
+    // Launch dolphin into the peak
+    setTimeout(() => {
+        if (isDolphinStopped) return;
+        group.style.transition = "left 1.6s cubic-bezier(0.25, 0.46, 0.45, 0.94), bottom 1.6s cubic-bezier(0.25, 0.46, 0.45, 0.94)";
+        dolphin.style.transition = "transform 1.6s ease-out";
+
+        group.style.left = peakX + "px";
+        group.style.bottom = jumpHeight + "px";
+        dolphin.style.transform = "rotate(5deg)";
+    }, 50);
+}
+
+// 🖱️ Click handler to stop dolphin and show options
+function stopAndPlay(event) {
+    if (!isWaitingForClick || isDolphinStopped) return;
+    
+    isDolphinStopped = true;
+    isWaitingForClick = false;
+    dolphin.classList.remove("pulse-hint");
+
+    // Lock position instantly
+    group.style.transition = "none";
+    dolphin.style.transition = "none";
+    group.style.left = peakX + "px";
+    group.style.bottom = jumpHeight + "px";
+    dolphin.style.transform = "rotate(0deg)";
+
+    optionsContainer.classList.add("show");
+}
+
+// Answer check engine
+function checkAnswer(selectedOption, clickedButton, event) {
+    event.stopPropagation(); // Prevents restarting dolphin freeze
+    
+    if (!isDolphinStopped) return;
+
+    const currentTask = tasks[index];
+
+    if (selectedOption === currentTask.answer) {
+        // --- ✅ CORRECT ANSWER ---
+        correctCount++;
+        scoreVal.textContent = correctCount;
+        
+        clickedButton.classList.add("correct");
+        word.textContent = currentTask.text.replace("___", selectedOption.toUpperCase());
+
+        // 🎉 Launch Confetti
+        const rect = dolphin.getBoundingClientRect();
+        confetti({
+            particleCount: 60,
+            spread: 60,
+            origin: { 
+                x: (rect.left + rect.width / 2) / window.innerWidth, 
+                y: (rect.top + rect.height / 2) / window.innerHeight 
+            }
+        });
+
+        isDolphinStopped = false;
+        optionsContainer.classList.remove("show");
+
+        // Wait a bit, then dive back
+        setTimeout(() => {
+            group.style.transition = "left 1.2s linear, bottom 1.1s cubic-bezier(0.55, 0.085, 0.68, 0.53)";
+            dolphin.style.transition = "transform 1.1s ease-in";
+
+            group.style.left = endX + "px";
+            group.style.bottom = "-160px";
+            dolphin.style.transform = "rotate(40deg)";
+
+            setTimeout(() => {
+                group.style.opacity = "0";
+                index++;
+                
+                if (index < tasks.length) {
+                    setTimeout(startNewRound, 800);
+                } else {
+                    showEndScreen();
+                }
+            }, 1200);
+        }, 1000);
+
+    } else {
+        // --- ❌ WRONG ANSWER ---
+        clickedButton.classList.add("wrong");
+        
+        word.classList.add("shake");
+        setTimeout(() => {
+            word.classList.remove("shake");
+        }, 400);
+    }
+}
+
+// End of game screen display
+function showEndScreen() {
+    finalScoreText.textContent = `Score: ${correctCount} out of ${tasks.length}`;
+    
+    // Grand finale confetti blast!
+    confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
+    
+    endScreen.classList.add("show");
+}
+
+// Restart logic
+function restartGame() {
+    endScreen.classList.remove("show");
+    index = 0;
+    correctCount = 0;
+    scoreVal.textContent = "0";
+    startNewRound();
+}
+
+// Launch game on load
+startNewRound();
+</script>
+
+</body>
+</html>
